@@ -111,7 +111,7 @@ Hover always shows a tooltip unless noted. Scroll is mouse wheel.
 | **ScreenshotCapture** | Region shot (`slurp` + `grim`) → file + clipboard | Open Screenshots folder | |
 | **Clipboard** | Toggle CopyQ | — | Starts `copyq` if needed |
 | **NotificationIndicator** | Toggle SwayNC | Dismiss (`swaync-client -d`) | |
-| **BatteryGauge** | Power-profile menu | — | `modules/power-profile.sh` |
+| **BatteryGauge** | — | — | Hover: battery stats + power profiles (active highlighted); `modules/power-profile.sh` |
 | **Clock** | `gnome-calendar` | — | Hover calendar; wheel changes month |
 
 ---

@@ -16,8 +16,6 @@ Item {
     property real energyFullWh: 0
     property string powerProfile: ""
     property string availableProfiles: "power-saver,balanced,performance"
-    property bool menuOpen: false
-    property double _menuClosedAt: 0
     readonly property string profileScript: Quickshell.env("HOME") + "/dotfiles/.config/quickshell/jackbar/modules/power-profile.sh"
     readonly property var profileOptions: [
         { id: "power-saver", label: "Power-saver", icon: "󰌪" },
@@ -51,32 +49,35 @@ Item {
             root.powerProfile = parts[0]
         if (parts.length >= 2 && parts[1].length)
             root.availableProfiles = parts[1]
+        showHoverTooltip()
     }
     function refreshProfile() {
         if (profileGet.running)
             profileGet.running = false
         profileGet.running = true
     }
-    function setProfile(id) {
-        if (id === root.powerProfile) {
-            root.menuOpen = false
-            return
+    function buildProfileTooltip() {
+        var lines = []
+        var hasActive = false
+        for (var i = 0; i < root.profileOptions.length; i++) {
+            var opt = root.profileOptions[i]
+            if (!root.hasProfile(opt.id))
+                continue
+            var active = root.powerProfile === opt.id
+            if (active)
+                hasActive = true
+            var row = (active ? "▸ " : "&nbsp;&nbsp;") + opt.icon + " " + opt.label
+            lines.push(active
+                ? "<b>" + row + " (active)</b>"
+                : "<font color='#888888'>" + row + "</font>")
         }
-        profileSet.command = [root.profileScript, "set", id]
-        profileSet.running = false
-        profileSet.running = true
-    }
-    function toggleMenu() {
-        if (Date.now() - root._menuClosedAt < 250)
-            return
-        root.menuOpen = !root.menuOpen
-        if (root.menuOpen) {
-            C.Tooltip.hide()
-            refreshProfile()
-        }
+        var label = profileLabel()
+        if (!hasActive && label.length)
+            lines.unshift("<b>▸ " + label + " (active)</b>")
+        return lines
     }
     function showHoverTooltip() {
-        if (root.menuOpen || !area.containsMouse)
+        if (!area.containsMouse)
             return
         C.Tooltip.show(root, buildTooltip())
     }
@@ -119,12 +120,18 @@ Item {
         if (capacity !== "Unknown" && capacity !== "") {
             tooltip += "<br>Capacity: " + capacity
         }
-        var profile = profileLabel()
-        if (profile.length)
-            tooltip += "<br>Profile: " + profile
-        else if (powerMode !== "Unknown" && powerMode !== "")
-            tooltip += "<br>Mode: " + powerMode
-        tooltip += "<br>Click: power profile"
+        var profiles = buildProfileTooltip()
+        if (profiles.length) {
+            tooltip += "<br>Power profile:"
+            for (var i = 0; i < profiles.length; i++)
+                tooltip += "<br>" + profiles[i]
+        } else {
+            var profile = profileLabel()
+            if (profile.length)
+                tooltip += "<br>Profile: " + profile
+            else if (powerMode !== "Unknown" && powerMode !== "")
+                tooltip += "<br>Mode: " + powerMode
+        }
         return tooltip
     }
 
@@ -243,20 +250,6 @@ Item {
             onStreamFinished: applyProfileOutput(this.text)
         }
     }
-    Process {
-        id: profileSet
-        stdout: StdioCollector {
-            onStreamFinished: applyProfileOutput(this.text)
-        }
-        onExited: function(exitCode) {
-            if (exitCode === 0) {
-                root.menuOpen = false
-                return
-            }
-            batNotify.command = ["notify-send", "-u", "normal", "-i", "battery", "Power profile", "Could not switch profile (needs power-profiles-daemon, or polkit for ACPI)."]
-            batNotify.running = true
-        }
-    }
 
     Timer { interval: 30000; running: true; repeat: true; onTriggered: update() }
     Component.onCompleted: update()
@@ -265,100 +258,10 @@ Item {
         id: area
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton
         onEntered: {
             refreshRate()
             showHoverTooltip()
         }
-        onExited: {
-            if (!root.menuOpen)
-                C.Tooltip.hide()
-        }
-        onClicked: toggleMenu()
-    }
-
-    PopupWindow {
-        id: profilePopup
-        visible: root.menuOpen
-        grabFocus: true
-        color: "transparent"
-        anchor.item: root
-        anchor.edges: Edges.Bottom
-        anchor.margins.top: 6
-        implicitWidth: profileBox.implicitWidth
-        implicitHeight: profileBox.implicitHeight
-        onVisibleChanged: {
-            if (visible)
-                return
-            root.menuOpen = false
-            root._menuClosedAt = Date.now()
-        }
-
-        Rectangle {
-            id: profileBox
-            implicitWidth: profileCol.implicitWidth + 20
-            implicitHeight: profileCol.implicitHeight + 20
-            color: C.Theme.tooltipBg
-            border.color: C.Theme.tooltipBorder
-            border.width: 0
-
-            Column {
-                id: profileCol
-                anchors.centerIn: parent
-                spacing: 8
-
-                Text {
-                    text: "POWER PROFILE"
-                    color: C.Theme.textMuted
-                    font.pixelSize: C.Theme.fontXs
-                    font.bold: true
-                }
-
-                Row {
-                    spacing: 8
-
-                    Repeater {
-                        model: root.profileOptions
-                        delegate: Rectangle {
-                            id: btn
-                            required property var modelData
-                            visible: root.hasProfile(modelData.id)
-                            width: 112
-                            height: 56
-                            radius: 2
-                            color: active ? "#33215fad" : (btnHover.containsMouse ? "#22ffffff" : "#18ffffff")
-                            border.width: active ? 1 : 0
-                            border.color: C.Theme.batteryOk
-                            readonly property bool active: root.powerProfile === modelData.id
-
-                            MouseArea {
-                                id: btnHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: root.setProfile(modelData.id)
-                            }
-
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: 4
-
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: modelData.icon
-                                    color: btn.active ? C.Theme.text : C.Theme.textMuted
-                                    font.pixelSize: C.Theme.fontIcon
-                                }
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: modelData.label
-                                    color: btn.active ? C.Theme.text : C.Theme.textMuted
-                                    font.pixelSize: C.Theme.fontXs
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        onExited: C.Tooltip.hide()
     }
 }
