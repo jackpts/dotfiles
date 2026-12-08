@@ -456,6 +456,12 @@ for_window [class="zen"] resize set width 75 ppt height 100 ppt, resize shrink w
 for_window [app_id="^com[.]transmissionbt[.]transmission"] resize set width 50 ppt height 100 ppt, move position 50 ppt 0
 for_window [class="[Tt]ransmission"] resize set width 50 ppt height 100 ppt, move position 50 ppt 0
 
+# Telegram: keep its native size (~38% x 75% of the workspace), pin it to the
+# right edge and center it vertically (12.5 ppt each side, rounded to 12 ppt
+# because sway only accepts integer ppt values for move position).
+for_window [app_id="org.telegram"] resize set width 38 ppt height 75 ppt, move position 62 ppt 12 ppt
+for_window [class="TelegramDesktop"] resize set width 38 ppt height 75 ppt, move position 62 ppt 12 ppt
+
 # Override floating for specific apps that should be tiled
 # Warp terminal should always be tiled
 # for_window [app_id="dev.warp.Warp"] floating disable
