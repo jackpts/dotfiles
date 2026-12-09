@@ -79,7 +79,8 @@
         "command": [
           "uvx",
           "mcp-server-fetch"
-        ]
+        ],
+        "protocol": "2026-07-28"
       }
     }
   }
